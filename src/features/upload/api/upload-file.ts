@@ -1,7 +1,7 @@
 import { apiClient } from '@/lib/api-client'
 import { BLOCK_SIZE, blockAt, blockCountOf } from '../utils/hash-blocks'
 
-// Mirrors UploadBatchService.MAX_FILE_SIZE_BYTES in file-service, which the commit enforces.
+// Mirrors FileVersion.MAX_FILE_SIZE_BYTES in file-service, which the commit enforces.
 export const MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024 // 5GB
 // Mirrors the @Size cap on UploadBatchRequest.items in file-service.
 export const MAX_BATCH_ITEMS = 5000
