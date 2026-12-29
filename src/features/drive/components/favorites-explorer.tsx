@@ -11,7 +11,9 @@ import { ViewToggle } from '@/components/file/view-toggle'
 
 export function FavoritesExplorer() {
   const navigate = useNavigate()
-  const { data: files, isLoading, isError, error: loadError } = useFavorites()
+  const favorites = useFavorites()
+  const { isLoading, isError, error: loadError } = favorites
+  const files = favorites.data?.pages.flatMap((page) => page.content)
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null)
 
   const onNavigate = (path: string) => {
@@ -40,7 +42,13 @@ export function FavoritesExplorer() {
               onFileDeleted={(fileId) => setSelectedFileId((cur) => (cur === fileId ? null : cur))}
               onClearSelection={() => setSelectedFileId(null)}
               showLocation
-              preserveOrder
+              serverPagination={{
+                hasMore: favorites.hasNextPage,
+                isLoadingMore: favorites.isFetchingNextPage,
+                onLoadMore: () => {
+                  void favorites.fetchNextPage()
+                },
+              }}
               dateColumn={{ label: '즐겨찾기한 날짜', getValue: (file) => file.favoritedAt }}
               emptyLabel="즐겨찾기한 파일이 없습니다"
               emptyIcon={StarIcon}

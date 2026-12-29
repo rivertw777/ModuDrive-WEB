@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ErrorState, LoadingState } from '@/components/ui/state'
 import { ChevronRightIcon, UsersIcon } from '@/components/ui/icons'
@@ -15,6 +15,17 @@ import { ViewToggle } from '@/components/file/view-toggle'
 
 type Crumb = { fileId: string; name: string }
 
+async function listAllSharedWithMe(): Promise<FileEntry[]> {
+  const files: FileEntry[] = []
+  let cursor: string | null = null
+  do {
+    const page = await listSharedWithMe(cursor)
+    files.push(...page.content)
+    cursor = page.nextCursor === cursor ? null : page.nextCursor
+  } while (cursor)
+  return files
+}
+
 /** A `?file=` deep link only names a fileId — it says nothing about which folder it lives in.
  * Root-level shared items render straight away, but a file the caller only reaches through an
  * ancestor's grant (a nested file inside a shared folder) needs its trail built first, so this
@@ -27,8 +38,8 @@ async function resolveSharedTrail(
   targetFileId: string,
 ): Promise<Crumb[] | null> {
   const root = await queryClient.fetchQuery({
-    queryKey: ['shared-with-me'],
-    queryFn: listSharedWithMe,
+    queryKey: ['shared-with-me', 'all'],
+    queryFn: listAllSharedWithMe,
   })
   if (root.some((f) => f.fileId === targetFileId)) return [] // already at the root, no trail needed
 
@@ -74,7 +85,9 @@ export function SharedWithMeExplorer() {
   const current: Crumb | null = trail[trail.length - 1] ?? null
   const root = useSharedWithMe()
   const nested = useSharedDirectory(current?.fileId ?? null)
-  const { data: files, isLoading, isError, error: loadError } = current ? nested : root
+  const { isLoading, isError, error: loadError } = current ? nested : root
+  const rootFiles = useMemo(() => root.data?.pages.flatMap((page) => page.content), [root.data])
+  const files = current ? nested.data : rootFiles
 
   // A deep-linked file not present at the current level isn't necessarily missing — it's likely
   // nested inside a shared folder the trail hasn't walked into yet. Resolve and jump there once.
@@ -86,7 +99,8 @@ export function SharedWithMeExplorer() {
   // (including one that lands on an already-visible file, which keeps the guard in step with it).
   const resolvingFor = useRef<string | null>(null)
   useEffect(() => {
-    if (!selectedFileId || files?.some((f) => f.fileId === selectedFileId)) {
+    if (!files) return // the first page usually has it, and walking every page is the slow path
+    if (!selectedFileId || files.some((f) => f.fileId === selectedFileId)) {
       resolvingFor.current = selectedFileId ?? null
       return
     }
@@ -185,7 +199,17 @@ export function SharedWithMeExplorer() {
               showSharedBy
               // Root list arrives from the server already ordered by "shared on" desc; keep it.
               // Inside a folder it's an unordered directory listing, so let the client sort.
-              preserveOrder={!current}
+              serverPagination={
+                current
+                  ? undefined
+                  : {
+                      hasMore: root.hasNextPage,
+                      isLoadingMore: root.isFetchingNextPage,
+                      onLoadMore: () => {
+                        void root.fetchNextPage()
+                      },
+                    }
+              }
               dateColumn={{ label: '공유된 날짜', getValue: (file) => file.sharedAt }}
               emptyLabel={current ? '이 폴더는 비어 있습니다' : '아직 공유받은 파일이 없습니다'}
               emptyIcon={UsersIcon}

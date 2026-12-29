@@ -1,12 +1,15 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client'
-import type { FileEntry } from '@/types/file'
+import { nextCursor, type FilePage } from './list-directory'
 
-export const listFavorites = () => apiClient.get<FileEntry[]>('/api/v1/files/favorites')
+export const listFavorites = (cursor: string | null) =>
+  apiClient.get<FilePage>('/api/v1/files/favorites', { params: cursor ? { cursor } : {} })
 
 export function useFavorites() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['favorites'],
-    queryFn: listFavorites,
+    queryFn: ({ pageParam }) => listFavorites(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: nextCursor,
   })
 }

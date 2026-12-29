@@ -86,7 +86,7 @@ function renderAt(path: string, strict = false) {
 describe('SharedWithMeExplorer', () => {
   beforeEach(() => {
     vi.mocked(useSharedWithMe).mockReturnValue({
-      data: [file],
+      data: { pages: [{ content: [file], nextCursor: null, hasNext: false }] },
       isLoading: false,
       isError: false,
     } as unknown as ReturnType<typeof useSharedWithMe>)
@@ -111,7 +111,7 @@ describe('SharedWithMeExplorer', () => {
 
   it('keeps the 공유한 사용자/공유된 날짜 columns after navigating into a shared folder', async () => {
     vi.mocked(useSharedWithMe).mockReturnValue({
-      data: [file, folder],
+      data: { pages: [{ content: [file, folder], nextCursor: null, hasNext: false }] },
       isLoading: false,
       isError: false,
     } as unknown as ReturnType<typeof useSharedWithMe>)
@@ -134,11 +134,18 @@ describe('SharedWithMeExplorer', () => {
     // exposed the real bug (a cleanup-driven `cancelled` flag discarding the one resolution that
     // actually ran).
     vi.mocked(useSharedWithMe).mockReturnValue({
-      data: [folder],
+      data: { pages: [{ content: [], nextCursor: null, hasNext: false }] },
       isLoading: false,
       isError: false,
     } as unknown as ReturnType<typeof useSharedWithMe>)
-    vi.mocked(listSharedWithMe).mockResolvedValue([folder])
+    // The folder sits on the second page, which the root list hasn't loaded.
+    vi.mocked(listSharedWithMe).mockImplementation((cursor) =>
+      Promise.resolve(
+        cursor
+          ? { content: [folder], nextCursor: null, hasNext: false }
+          : { content: [], nextCursor: 'p2', hasNext: true },
+      ),
+    )
     vi.mocked(getFile).mockResolvedValue({ ...file, path: '/폴더' })
     vi.mocked(listSharedDirectory).mockResolvedValue([{ ...file, path: '/폴더' }])
     vi.mocked(useSharedDirectory).mockImplementation(
