@@ -47,9 +47,7 @@ function renderList(server: Partial<ServerPagination>, files = [entry('z.txt'), 
     hasMore: false,
     isLoadingMore: false,
     onLoadMore: vi.fn(),
-    sortField: 'name',
-    sortDir: 'asc',
-    onSortChange: vi.fn(),
+    sort: { field: 'name', dir: 'asc', onChange: vi.fn() },
     ...server,
   }
   render(
@@ -76,10 +74,19 @@ describe('FileList server pagination mode', () => {
     expect(cells.filter((t) => t === 'z.txt' || t === 'a.txt')).toEqual(['z.txt', 'a.txt'])
   })
 
-  it('routes a sort-header click to onSortChange instead of sorting locally', async () => {
+  it('routes a sort-header click to sort.onChange instead of sorting locally', async () => {
     const server = renderList({})
     await userEvent.click(screen.getByRole('button', { name: /이름/ }))
-    expect(server.onSortChange).toHaveBeenCalledWith('name')
+    expect(server.sort?.onChange).toHaveBeenCalledWith('name')
+  })
+
+  it('loads the remaining pages and sorts them locally when the server has no sort', async () => {
+    const server = renderList({ sort: undefined, hasMore: true })
+    expect(server.onLoadMore).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: /이름/ }))
+    expect(server.onLoadMore).toHaveBeenCalledTimes(1)
+    const cells = screen.getAllByRole('cell').map((c) => c.textContent)
+    expect(cells.filter((t) => t === 'z.txt' || t === 'a.txt')).toEqual(['a.txt', 'z.txt'])
   })
 
   it('shows the loading-more indicator while the next page is fetching', () => {

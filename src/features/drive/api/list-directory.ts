@@ -2,13 +2,18 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/lib/api-client'
 import type { FileEntry, SortDir, SortField } from '@/types/file'
 
-/** One keyset page from `GET /api/v1/directories`. `nextCursor` is opaque — pass it straight
+/** One keyset page of a file list. `nextCursor` is opaque — pass it straight
  * back as the `cursor` param for the following page. */
-export type DirectoryPage = {
+export type FilePage = {
   content: FileEntry[]
   nextCursor: string | null
   hasNext: boolean
 }
+
+/** Stops on a cursor that doesn't advance — a buggy server returning hasNext:true with the
+ * same cursor would otherwise refetch the same page forever while the sentinel is visible. */
+export const nextCursor = (last: FilePage, _pages: FilePage[], lastParam: string | null) =>
+  last.hasNext && last.nextCursor && last.nextCursor !== lastParam ? last.nextCursor : undefined
 
 const PAGE_SIZE = 100
 /** move-dialog needs every subfolder at once, not a page — fetch up to the server's cap. */
@@ -18,7 +23,7 @@ export const listDirectoryPage = (
   path: string,
   opts: { sort: SortField; direction: SortDir; cursor?: string | null; size?: number },
 ) =>
-  apiClient.get<DirectoryPage>('/api/v1/directories', {
+  apiClient.get<FilePage>('/api/v1/directories', {
     params: {
       path,
       sort: opts.sort,
@@ -33,10 +38,7 @@ export function useDirectoryListing(path: string, sort: SortField, direction: So
     queryKey: ['directory', path, sort, direction],
     queryFn: ({ pageParam }) => listDirectoryPage(path, { sort, direction, cursor: pageParam }),
     initialPageParam: null as string | null,
-    // Stop on a cursor that doesn't advance — a buggy server returning hasNext:true with the
-    // same cursor would otherwise refetch the same page forever while the sentinel is visible.
-    getNextPageParam: (last, _pages, lastParam) =>
-      last.hasNext && last.nextCursor && last.nextCursor !== lastParam ? last.nextCursor : undefined,
+    getNextPageParam: nextCursor,
   })
 }
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCurrentMember } from '@/features/auth'
 import { ShareModal } from '@/features/sharing'
@@ -27,15 +27,14 @@ type DialogState = { type: FileDialogType; files: FileEntry[] }
 type MenuState = ContextMenuPosition & { file: FileEntry; batch: boolean }
 
 /** When set, the list is already sorted and paged by the server: `files` holds every page
- * loaded so far, sort-header clicks go to `onSortChange` (which restarts from page 1), and the
- * scroll sentinel calls `onLoadMore`. Client-side sorting/windowing is bypassed. */
+ * loaded so far and the scroll sentinel calls `onLoadMore`. With `sort`, header clicks go to
+ * `onChange` (which restarts from page 1). Without it the server has one fixed order, so the
+ * first header click loads the remaining pages and sorts them client-side. */
 export type ServerPagination = {
   hasMore: boolean
   isLoadingMore: boolean
   onLoadMore: () => void
-  sortField: SortField
-  sortDir: SortDir
-  onSortChange: (field: SortField) => void
+  sort?: { field: SortField; dir: SortDir; onChange: (field: SortField) => void }
 }
 
 export function FileList({
@@ -74,8 +73,9 @@ export function FileList({
   // Date-descending is the default everywhere in the app (내 드라이브/휴지통 and up), so every
   // FileList instance opens the same way — a click still opts into a real client-side sort.
   const localSort = useSortState<SortField>('date', 'desc')
-  const sortField = serverPagination?.sortField ?? localSort.sortField
-  const sortDir = serverPagination?.sortDir ?? localSort.sortDir
+  const serverSort = serverPagination?.sort
+  const sortField = serverSort?.field ?? localSort.sortField
+  const sortDir = serverSort?.dir ?? localSort.sortDir
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [dialog, setDialog] = useState<DialogState | null>(null)
   const [viewerFile, setViewerFile] = useState<FileEntry | null>(null)
@@ -106,18 +106,29 @@ export function FileList({
   }
 
   const toggleSort = (field: SortField) => {
-    if (serverPagination) {
-      serverPagination.onSortChange(field)
+    if (serverSort) {
+      serverSort.onChange(field)
       return
     }
     localSort.toggleSort(field)
   }
 
   const nonDeleted = files.filter((file) => file.status !== 'DELETED' && file.status !== 'TRASHED')
-  // preserveOrder holds the server's order only until the user clicks a header; serverPagination
-  // means the server is already sorting/paging, so client sort never applies there.
+  // Without a server sort, the server's paging holds only until the user clicks a header.
+  const paged = serverPagination && (serverSort || !localSort.touched) ? serverPagination : undefined
+  const loadRest = !paged && (serverPagination?.hasMore ?? false)
+  const loadMoreRef = useRef(serverPagination)
+  useEffect(() => {
+    loadMoreRef.current = serverPagination
+  })
+  // Keyed on the row count, so a page that fails to load stops here instead of retrying forever.
+  useEffect(() => {
+    if (loadRest && !loadMoreRef.current?.isLoadingMore) loadMoreRef.current?.onLoadMore()
+  }, [loadRest, files.length])
+
+  // preserveOrder holds the server's order only until the user clicks a header.
   const unsortedPreserve = preserveOrder && !localSort.touched
-  const skipClientSort = unsortedPreserve || serverPagination
+  const skipClientSort = unsortedPreserve || paged
   // Server mode: `files` already arrives sorted (directories first) and paged — don't re-sort
   // or window it here, just render every loaded page and let the sentinel pull the next one.
   const visible = skipClientSort
@@ -128,13 +139,13 @@ export function FileList({
     `${skipClientSort ? 'order' : sortField}:${sortDir}`,
   )
   const serverSentinelRef = useInfiniteScrollRef(
-    serverPagination?.hasMore ?? false,
-    () => serverPagination?.onLoadMore(),
-    serverPagination?.isLoadingMore,
+    paged?.hasMore ?? false,
+    () => paged?.onLoadMore(),
+    paged?.isLoadingMore,
   )
-  const shown = serverPagination ? visible : clientWindow.visible
-  const sentinelRef = serverPagination ? serverSentinelRef : clientWindow.sentinelRef
-  const hasMore = serverPagination ? serverPagination.hasMore : clientWindow.hasMore
+  const shown = paged ? visible : clientWindow.visible
+  const sentinelRef = paged ? serverSentinelRef : clientWindow.sentinelRef
+  const hasMore = paged ? paged.hasMore : clientWindow.hasMore
   // Selection domain must match what's rendered — keyboard nav indexes into this list, and a
   // batch delete resolves it. Handing it rows that aren't in the DOM lets Shift+Arrow select
   // (and permanently delete) files the user can't see.
@@ -269,7 +280,8 @@ export function FileList({
               </tbody>
             </table>
           )}
-          {hasMore && <div ref={sentinelRef} aria-hidden className="h-8" />}
+          {/* Remounted per page, since a short page can leave it in view with nothing to re-trigger it. */}
+          {hasMore && <div key={shown.length} ref={sentinelRef} aria-hidden className="h-8" />}
           {serverPagination?.isLoadingMore && (
             <p className="py-3 text-center text-sm text-slate-400 dark:text-slate-500">
               불러오는 중…
