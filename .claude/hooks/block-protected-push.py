@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse hook: block direct `git push` to protected branches (dev).
+"""PreToolUse hook: block direct `git push` to protected branches (dev, demo).
 
 CONTRIBUTING.md requires all changes to go through a PR - no direct push to
 dev. This inspects Bash tool calls for `git push` invocations and denies
@@ -12,7 +12,7 @@ import shlex
 import subprocess
 import sys
 
-PROTECTED_BRANCHES = {"dev", "prod"}
+PROTECTED_BRANCHES = {"dev", "demo"}
 
 
 def strip_ref_prefix(ref):

@@ -1,9 +1,9 @@
 # Builds the SPA and ships dist/ to the S3 bucket behind CloudFront (app.<domain>).
 # The bucket, distribution and deploy role come from ModuDrive-API's Terraform (.infra/web.tf); the role
-# trusts only this repository's prod GitHub environment, through OIDC — no stored keys.
+# trusts only this repository's demo GitHub environment, through OIDC — no stored keys.
 #
-# Deploys on a push to prod (a merge of dev), or run it by hand. The prod GitHub environment holds these
-# variables, filled from ModuDrive-API's terraform outputs (.docs/guide/003-aws-migration.md 1-11):
+# Deploys on a push to demo (a merge of dev), or run it by hand. The demo GitHub environment holds these
+# variables, filled from ModuDrive-API's terraform outputs (.docs/guide/002-aws-migration.md 1-11):
 #   AWS_DEPLOY_ROLE_ARN   github_web_deploy_role_arn
 #   WEB_BUCKET            web_bucket
 #   WEB_DISTRIBUTION_ID   web_distribution_id
@@ -12,7 +12,7 @@ name: deploy
 
 on:
   push:
-    branches: [prod]
+    branches: [demo]
   workflow_dispatch:
 
 # One deploy at a time; a second waits instead of racing the first's sync.
@@ -30,7 +30,7 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: prod
+    environment: demo
     timeout-minutes: 20
     steps:
       # Until the environment is set up there's nothing to deploy to — skip instead of failing every push.

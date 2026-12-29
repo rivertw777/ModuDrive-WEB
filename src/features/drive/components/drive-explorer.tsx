@@ -87,9 +87,7 @@ export function DriveExplorer({ path }: { path: string }) {
                   onLoadMore: () => {
                     void query.fetchNextPage()
                   },
-                  sortField: sort.field,
-                  sortDir: sort.dir,
-                  onSortChange,
+                  sort: { ...sort, onChange: onSortChange },
                 }}
               />
             </UploadDropzone>

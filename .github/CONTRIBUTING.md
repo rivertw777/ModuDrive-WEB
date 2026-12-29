@@ -24,7 +24,7 @@ Examples:
 ## 2. Branch
 
 ```
-prod                            # merge dev here → deploy (.github/workflows/deploy.yml)
+demo                            # merge dev here → deploy (.github/workflows/deploy.yml)
 dev                             # integration branch (default)
 feature/<issue-number>-<slug>   # new feature
 fix/<issue-number>-<slug>       # bug fix
@@ -34,7 +34,7 @@ chore/<slug>                    # build, deps, config
 ```
 
 - slug: lowercase kebab-case (e.g. add-category-filters)
-- No direct push to `prod` or `dev`, PR only
+- No direct push to `demo` or `dev`, PR only
 
 ## 3. Commit
 
@@ -63,4 +63,4 @@ Scopes:
 - Title: same format as commit message
 - One PR = one purpose
 - `feature/* → dev`: Merge commit
-- `dev → prod`: Squash merge
+- `dev → demo`: Squash merge
