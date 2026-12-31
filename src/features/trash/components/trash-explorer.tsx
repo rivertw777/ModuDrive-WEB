@@ -13,13 +13,13 @@ import { PageHeader } from '@/components/ui/page-header'
 import { cn } from '@/utils/cn'
 import { useTrash } from '../api/list-trash'
 import { useRestoreFile } from '../api/restore-file'
+import { restoreParentsFirst } from '../utils/restore-parents-first'
 import { formatDate, formatFileSize, locationLabel, sortFiles } from '@/utils/file'
 import { type FileEntry, type SortField } from '@/types/file'
 import { useSortState } from '@/hooks/use-sort-state'
 import { MarqueeOverlay, useRowSelection } from '@/hooks/use-row-selection'
 import { useWindowedList } from '@/hooks/use-windowed-list'
 import { useFileDeeplink } from '@/hooks/use-file-deeplink'
-import { runBatch } from '@/utils/run-batch'
 import { useFileViewStore } from '@/stores/file-view-store'
 import { EntryIcon } from '@/components/file/entry-icon'
 import { TrashDetailPanel } from './trash-detail-panel'
@@ -288,7 +288,7 @@ export function TrashExplorer() {
             onClick={async () => {
               setMenu(null)
               setActionError(null)
-              const { failed, error } = await runBatch(selectedFiles, (file) =>
+              const { failed, error } = await restoreParentsFirst(selectedFiles, (file) =>
                 restoreFile.mutateAsync(file.fileId),
               )
               setSelected(new Set())
